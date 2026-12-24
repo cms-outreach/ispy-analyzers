@@ -28,6 +28,8 @@
 #include "Geometry/CaloGeometry/interface/CaloSubdetectorGeometry.h"
 #include "Geometry/Records/interface/CaloGeometryRecord.h"
 
+#include "DataFormats/Math/interface/deltaPhi.h"
+
 using namespace edm::service;
 using namespace edm;
 
@@ -146,6 +148,8 @@ void ISpyPackedCandidate::analyze(const Event& event, const EventSetup& eventSet
     IgProperty EBACK_2 = eTowers.addProperty("back_2", IgV3d());
     IgProperty EBACK_3 = eTowers.addProperty("back_3", IgV3d());
     IgProperty EBACK_4 = eTowers.addProperty("back_4", IgV3d());
+    IgProperty EDETA = eTowers.addProperty("deltaEta", 0.0);
+    IgProperty EDPHI = eTowers.addProperty("deltaPhi", 0.0);
 
     IgCollection &hTowers = storage->getCollection("HcalTowers_V1");
     IgProperty HET   = hTowers.addProperty("et", 0.0);
@@ -162,6 +166,8 @@ void ISpyPackedCandidate::analyze(const Event& event, const EventSetup& eventSet
     IgProperty HBACK_2 = hTowers.addProperty("back_2", IgV3d());
     IgProperty HBACK_3 = hTowers.addProperty("back_3", IgV3d());
     IgProperty HBACK_4 = hTowers.addProperty("back_4", IgV3d());
+    IgProperty HDETA = hTowers.addProperty("deltaEta", 0.0);
+    IgProperty HDPHI = hTowers.addProperty("deltaPhi", 0.0);
     
     IgCollection &tracks = storage->getCollection("Tracks_V4");
     IgProperty VTX = tracks.addProperty("pos", IgV3d());
@@ -190,6 +196,25 @@ void ISpyPackedCandidate::analyze(const Event& event, const EventSetup& eventSet
 
       auto corners = calo_corners[ci];
       auto pid = (*c).pdgId();
+
+      // Calculate (approximate) angular dimensions of the calorimeter towers
+      const auto& rep = calo_rep_corners[ci];
+
+      double etaMin =  1e9;
+      double etaMax = -1e9;
+      double phiMin =  1e9;
+      double phiMax = -1e9;
+
+      for (int k = 0; k < 4; ++k) {
+          etaMin = std::min(etaMin, static_cast<double>(rep[k].eta()));
+          etaMax = std::max(etaMax, static_cast<double>(rep[k].eta()));
+
+          phiMin = std::min(phiMin, static_cast<double>(rep[k].phi()));
+          phiMax = std::max(phiMax, static_cast<double>(rep[k].phi()));
+      }
+
+      double deltaEta = etaMax - etaMin;
+      double deltaPhi = reco::deltaPhi(phiMax, phiMin);
       
       if ( abs(pid) == 11 || pid == 22 ) // i.e. e+/e- or photon
       {
@@ -198,6 +223,8 @@ void ISpyPackedCandidate::analyze(const Event& event, const EventSetup& eventSet
         etower[EET] = static_cast<double>((*c).et());
         etower[EETA] = static_cast<double>((*c).eta());
         etower[EPHI] = static_cast<double>((*c).phi());
+        etower[EDETA] = deltaEta;
+        etower[EDPHI] = deltaPhi;
 
         etower[EPID] = static_cast<int>((*c).pdgId());
 
@@ -245,6 +272,8 @@ void ISpyPackedCandidate::analyze(const Event& event, const EventSetup& eventSet
         htower[HET] = static_cast<double>((*c).et());
         htower[HETA] = static_cast<double>((*c).eta());
         htower[HPHI] = static_cast<double>((*c).phi());
+        htower[HDETA] = deltaEta;
+        htower[HDPHI] = deltaPhi;
 
         htower[HPID] = static_cast<int>((*c).pdgId());
 
